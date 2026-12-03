@@ -15,8 +15,10 @@ import { useState, useEffect } from 'react'
 import { useSettings } from './hooks/useSettings'
 import { logoBild, useLogo } from './logos'
 import './installieren' // fängt das Installationsangebot des Browsers früh ab
-import { istTippen, overlayOffen, useTasten } from './tastatur'
+import { istTippen, overlayOffen, useIstHandy, useTasten } from './tastatur'
 import './styles/App.css'
+import './styles/handy.css'
+import { klappeUm, useKlappStand } from './hooks/useKlappen'
 import { api } from './api'
 
 // key={id}: Beim Blättern (‹ ›) wird die Detailseite komplett neu aufgebaut. So können
@@ -30,6 +32,8 @@ function DetailPageNeu() {
 export default function App() {
   useSettings() // lädt Settings und wendet CSS-Variablen an
   const logo = useLogo()
+  const istHandy = useIstHandy()
+  const klappe = useKlappStand()
   const location = useLocation()
   const navigate = useNavigate()
   const showNav = ['/', '/einpflegen', '/news'].includes(location.pathname)
@@ -84,6 +88,11 @@ export default function App() {
           </NavLink>
         </h1>
         <div className="top-actions">
+          {istHandy && klappe.da && (
+            <button className="icon-btn" onClick={klappeUm} aria-expanded={!klappe.zu} aria-label="Suche und Filter">
+              🔍
+            </button>
+          )}
           <NavLink to="/statistiken" className="icon-btn" title="Statistiken (S)" aria-label="Statistiken">
             📊
           </NavLink>

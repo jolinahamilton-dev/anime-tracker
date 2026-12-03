@@ -4,6 +4,9 @@ import './Page.css'
 import './NewsPage.css'
 import { api } from '../api'
 import { anzeigeTitel } from '../titel'
+import Klappe from '../components/Klappe'
+import { useKlappen } from '../hooks/useKlappen'
+import { useIstHandy } from '../tastatur'
 
 interface NewsItem {
   id: number
@@ -74,6 +77,8 @@ export default function NewsPage() {
   const [aktualisieren, setAktualisieren] = useState(false)
   const [gewaehlt, setGewaehlt] = useState<Gruppe | null>(sitzung.gruppe)
   const inhaltRef = useRef<HTMLDivElement>(null)
+  const istHandy = useIstHandy()
+  const klappe = useKlappen(istHandy)
   const wiederhergestellt = useRef(false)
   // „Zurück“ auf der Detailseite führt hierher (1 Schritt) – siehe DetailPage (zurueck)
   const oeffne = (id: number) => navigate(`/detail/${id}`, { state: { zurueck: 1 } })
@@ -124,8 +129,10 @@ export default function NewsPage() {
     { key: 'angekuendigt', chip: 'Angekündigt', titel: 'Angekündigt', hinweis: 'Neue Staffeln und Fortsetzungen, die noch nicht gestartet sind', anzahl: angekuendigt.length },
   ]
   const vorhanden = GRUPPEN.filter(g => g.anzahl > 0)
-  // Gewählte Gruppe leer (z. B. nichts mehr angekündigt) → die erste mit Inhalt
-  const aktiv = vorhanden.find(g => g.key === gewaehlt) ?? vorhanden[0] ?? null
+  // Am Handy sind immer alle drei wählbar (der Bestand dort ist anfangs oft leer), am PC nur Gruppen mit Inhalt
+  const waehlbar = istHandy ? GRUPPEN : vorhanden
+  // Gewählte Gruppe nicht wählbar (z. B. nichts mehr angekündigt) → die erste mit Inhalt
+  const aktiv = waehlbar.find(g => g.key === gewaehlt) ?? vorhanden[0] ?? waehlbar[0] ?? null
 
   function waehleGruppe(g: Gruppe) {
     setGewaehlt(g)
@@ -167,7 +174,7 @@ export default function NewsPage() {
 
       {laden ? (
         <div className="empty-state"><p>Wird geladen…</p></div>
-      ) : items.length === 0 && staffeln.length === 0 ? (
+      ) : !istHandy && items.length === 0 && staffeln.length === 0 ? (
         <div className="empty-state">
           <div className="empty-icon">📰</div>
           <p>Keine News vorhanden.</p>
@@ -176,8 +183,9 @@ export default function NewsPage() {
       ) : (
         <>
           {/* Wie in „Für dich“: kleine Auswahl der Gruppe, darunter immer nur eine Gruppe */}
+          <Klappe zu={klappe.zu}>
           <div className="news-filter" role="group" aria-label="Art der News">
-            {vorhanden.map(g => (
+            {waehlbar.map(g => (
               <button
                 key={g.key}
                 className={aktiv?.key === g.key ? 'filter-btn active' : 'filter-btn'}
@@ -189,11 +197,20 @@ export default function NewsPage() {
               </button>
             ))}
           </div>
-          <div className="news-inhalt" ref={inhaltRef} onScroll={e => { sitzung.scroll = e.currentTarget.scrollTop }}>
+          </Klappe>
+          <div className="news-inhalt" ref={inhaltRef} onScroll={e => { sitzung.scroll = e.currentTarget.scrollTop; klappe.onScroll(e) }}>
             {aktiv && (
               <section>
                 <h3 className="news-gruppe-titel">{aktiv.titel}</h3>
                 <p className="news-gruppe-hinweis">{aktiv.hinweis}</p>
+
+                {aktiv.anzahl === 0 && (
+                  <p className="empty-hint">
+                    {items.length === 0 && staffeln.length === 0
+                      ? 'Noch keine News. Abonniere Anime mit 🔔 oder tippe auf „Aktualisieren“.'
+                      : 'Hier ist gerade nichts.'}
+                  </p>
+                )}
 
                 {aktiv.key === 'erschienen' && (
                   <>

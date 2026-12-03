@@ -10,6 +10,8 @@ import Weiterschauen from '../components/Weiterschauen'
 import BottomSheet from '../components/BottomSheet'
 import MehrFilter from '../components/MehrFilter'
 import Auswahlleiste from '../components/Auswahlleiste'
+import Klappe from '../components/Klappe'
+import { useKlappen } from '../hooks/useKlappen'
 import {
   FilterWerte, SORT_OPTIONEN, STANDARD_RICHTUNG, STANDARD_NEUE_FILTER, SortRichtung, alleGenres, anzahlNeueFilter, passtZuNeuenFiltern, sortiere,
 } from '../listenLogik'
@@ -329,6 +331,9 @@ export default function ListePage() {
     }
   }
 
+  // Im Auswahl-/Bearbeiten-Modus bleibt oben alles stehen (dort sitzt „Beenden“ bzw. „Fertig“)
+  const klappe = useKlappen(istHandy && !auswahlModus && !verwaltenModus)
+
   const typKnoepfe = (
     <div className="filter-gruppe" role="group" aria-label="Typ">
       {(['ALLE', 'ANIME', 'MANGA'] as const).map(t => (
@@ -358,6 +363,7 @@ export default function ListePage() {
 
   return (
     <div className="page">
+      <Klappe zu={klappe.zu}>
       <div className="liste-header">
         {/* Suche */}
         <div className="suche-zeile">
@@ -565,10 +571,12 @@ export default function ListePage() {
         )}
       </div>
 
+      </Klappe>
+
       <div
         className="listen-inhalt"
         ref={inhaltRef}
-        onScroll={e => { sitzung.scrollPosition = e.currentTarget.scrollTop }}
+        onScroll={e => { sitzung.scrollPosition = e.currentTarget.scrollTop; klappe.onScroll(e) }}
       >
         {verwaltenModus && aktiveListe !== null && (
           <p className="verwalten-hinweis">

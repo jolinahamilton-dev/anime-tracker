@@ -1,0 +1,60 @@
+/* Handy-Darstellung: niedrige Kopf-/Fußleiste, Tippflächen ab 36 px, einklappbare Suche/Filter.
+   Wird nach den übrigen Stilen geladen; am PC ändert sich nichts. */
+.klappe, .klappe-inhalt { display: contents; }
+
+@media (max-width: 640px) {
+  .klappe {
+    display: grid;
+    grid-template-rows: 1fr;
+    flex-shrink: 0;
+    transition: grid-template-rows 0.2s ease, visibility 0.2s;
+  }
+  .klappe-inhalt { display: block; min-height: 0; overflow: hidden; }
+  .klappe--zu { grid-template-rows: 0fr; visibility: hidden; }
+
+  /* Kopfleiste: die Statusleiste (safe-area) kommt oben drauf */
+  #root .top-bar { min-height: calc(48px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0 12px; }
+  #root .app-title-link { min-height: 40px; gap: 8px; }
+  #root .app-logo { width: 28px; height: 28px; }
+  #root .top-actions { gap: 4px; }
+  #root .icon-btn { width: 40px; height: 40px; font-size: 20px; background: none; }
+  #root .icon-btn.active, #root .icon-btn[aria-expanded="true"] { background: var(--bg-card); }
+
+  /* Seitenkopf ohne die große Lücke darüber */
+  #root .page-header { padding: 4px 12px; min-height: 44px; }
+  #root .page-header h2 { font-size: 18px; }
+  #root .page-header .back-btn { min-height: 36px; padding: 4px 8px; font-size: 14px; }
+  #root .liste-header { padding-top: 6px; padding-bottom: 6px; gap: 6px; }
+  #root .liste-suche { height: 40px; }
+  #root .filter-oeffnen { height: 40px; }
+
+  /* Fußleiste */
+  #root .nav-item { min-height: 48px; padding: 4px 0; gap: 1px; font-size: 11px; }
+  #root .nav-icon { font-size: 18px; line-height: 1.3; }
+
+  /* Tippflächen. Glocke und Lupe auf den Karten haben eine eigene unsichtbare Fläche (EintragKarte.css) */
+  #root button:not(.karte-abo, .karte-zoom, .toggle),
+  #root select,
+  #root input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]) { min-height: 36px; }
+  #root button:not(.karte-abo, .karte-zoom, .toggle) { min-width: 36px; }
+
+  #root a.wo-schauen-chip { min-height: 36px; display: inline-flex; align-items: center; }
+
+  #root .abo-btn { margin-left: 0; }
+
+  /* Schalter bleiben rechts neben ihrer Beschriftung (vorher rutschten sie bei langem Text in die nächste Zeile) */
+  #root .einstell-zeile:has(> .toggle) { flex-wrap: nowrap; }
+  #root .einstell-zeile:has(> .toggle) > .einstell-info { flex: 1; min-width: 0; }
+  /* Tippfläche 52×36, sichtbare Spur weiterhin 44×24 */
+  #root .toggle { width: 52px; height: 36px; background: none; padding: 0; }
+  #root .toggle::before { content: ''; position: absolute; left: 4px; top: 6px; width: 44px; height: 24px; border-radius: 12px; background: var(--border); transition: background 0.2s; }
+  #root .toggle.aktiv::before { background: var(--accent); }
+  #root .toggle-knopf { top: 8px; left: 6px; }
+
+  /* News: die drei Gruppen in einer Zeile */
+  #root .news-filter { flex-wrap: nowrap; padding-top: 2px; }
+  #root .news-filter .filter-btn { flex: 1 1 auto; justify-content: center; padding: 0 4px; gap: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .klappe { transition: none !important; }
+}
