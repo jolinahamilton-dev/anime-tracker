@@ -232,3 +232,33 @@ test('ergaenzeTitel: Netzfehler bricht ab, bereits geholte Pakete bleiben, der R
   assert.equal(await titel.ergaenzeTitel(null, abfrage, 0), 5, 'nächster Versuch holt nur den Rest')
   assert.equal(g.eins('SELECT COUNT(*) AS n FROM titel_cache').n, 30)
 })
+
+test('Nachtragen: neue Einträge (z. B. erst durch den Abgleich) bekommen Titel; Einträge zuerst; ohne Fehlendes keine Anfrage', async () => {
+  const g = await umgebung()
+  g.aktiv()
+  const anfragen = []
+  const abfrage = async (_, { ids }) => { anfragen.push(ids); return { data: { Page: { media: ids.map(id => ({ id, title: KUSURIYA })) } } } }
+  assert.equal(await titel.titelNachtragen(null, abfrage), 0) // frisches Gerät: noch leer
+  assert.equal(anfragen.length, 0)
+  const e = eintrag(g, 900, 'Kusuriya no Hitorigoto')
+  g.aendere("INSERT INTO watch_order (entry_id, position, related_anilist_id, title, relation_type) VALUES (?, 1, 5, 'x', 'SEQUEL')", [e])
+  g.aktiv()
+  assert.equal(await titel.titelNachtragen(null, abfrage, Date.now(), 0), 2)
+  assert.deepEqual(anfragen, [[900, 5]])
+  assert.equal(await titel.titelNachtragen(null, abfrage), 0)
+  assert.equal(anfragen.length, 1)
+})
+
+test('Nachtragen: nach einem Fehler erst nach der Pause wieder', async () => {
+  const g = await umgebung()
+  eintrag(g, 901, 'Titel')
+  g.aktiv()
+  let n = 0
+  const kaputt = async () => { n++; throw new Error('offline') }
+  const t0 = Date.now()
+  await titel.titelNachtragen(null, kaputt, t0)
+  await titel.titelNachtragen(null, kaputt, t0 + 1000)
+  assert.equal(n, 1)
+  await titel.titelNachtragen(null, kaputt, t0 + titel.NACHTRAGEN_PAUSE_MS + 1)
+  assert.equal(n, 2)
+})

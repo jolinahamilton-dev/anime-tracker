@@ -103,21 +103,23 @@ const TITEL_QUERY = `query ($ids: [Int]) {
 const warte = (ms: number) => new Promise(r => setTimeout(r, ms))
 let laeuft = false
 
-/** Alle AniList-IDs der Einträge und Staffeln, deren Titel noch fehlen (oder ohne englischen Titel länger als 30 Tage her sind) */
+/** Alle AniList-IDs der Einträge (zuerst, sie stehen in der Liste) und Staffeln, deren Titel noch fehlen (oder ohne englischen Titel länger als 30 Tage her sind) */
 function fehlendeIds(): number[] {
   return dbAll(`
     SELECT id FROM (
       SELECT anilist_id AS id FROM entries WHERE anilist_id IS NOT NULL
       UNION SELECT related_anilist_id FROM watch_order
     ) WHERE id NOT IN (SELECT anilist_id FROM titel_cache)
-       OR id IN (SELECT anilist_id FROM titel_cache WHERE english IS NULL AND geprueft < datetime('now', '-${NEU_PRUEFEN_TAGE} days'))`)
+       OR id IN (SELECT anilist_id FROM titel_cache WHERE english IS NULL AND geprueft < datetime('now', '-${NEU_PRUEFEN_TAGE} days'))
+    ORDER BY id NOT IN (SELECT anilist_id FROM entries WHERE anilist_id IS NOT NULL), id`)
     .map(r => r.id as number)
 }
 
 /**
  * Holt die Titel aller Einträge/Staffeln, die noch nicht im Cache sind, von AniList (im Hintergrund,
  * wenige Anfragen). IDs, die AniList nicht kennt, bekommen eine leere Zeile und werden nicht erneut
- * angefragt. Danach bekommen offene Seiten den Hinweis „aktualisiert". Gibt die Zahl der Titel zurück.
+ * angefragt. Offene Seiten bekommen den Hinweis „aktualisiert" – einmal, sobald die Titel der Einträge da
+ * sind, und am Ende. Gibt die Zahl der Titel zurück.
  */
 export async function ergaenzeTitel(
   win: BrowserWindow | null = null,
@@ -129,6 +131,16 @@ export async function ergaenzeTitel(
   try {
     const ids = fehlendeIds()
     let neu = 0
+    let gemeldet = 0
+    const melde = () => {
+      if (neu === gemeldet || !win || win.isDestroyed()) return
+      gemeldet = neu
+      const geaendert = dbAll('SELECT id FROM entries WHERE anilist_id IN (SELECT anilist_id FROM titel_cache)').map(r => r.id as number)
+      win.webContents.send('serien:aktualisiert', { aenderungen: [], zurueckAufBeendet: [], geaendert })
+    }
+    // So viele der fehlenden IDs gehören zu Einträgen (sie stehen vorne)
+    const eintragIds = new Set(dbAll('SELECT anilist_id FROM entries WHERE anilist_id IS NOT NULL').map(r => r.anilist_id as number))
+    const vorne = ids.filter(id => eintragIds.has(id)).length
     try {
       for (let i = 0; i < ids.length; i += ABFRAGE_GROESSE) {
         if (i > 0) await warte(pauseMs)
@@ -144,21 +156,45 @@ export async function ergaenzeTitel(
             else db.run('INSERT OR REPLACE INTO titel_cache (anilist_id, romaji, english, japanisch, geprueft) VALUES (?, NULL, NULL, NULL, datetime(\'now\'))', [id])
           }
           db.run('COMMIT')
+          schedulePersist()
         } catch (e) {
           db.run('ROLLBACK')
           throw e
         }
         neu += medien.size
+        if (i < vorne && i + ABFRAGE_GROESSE >= vorne) melde()
       }
     } finally {
       // Auch nach einem Abbruch (offline, Limit) melden, was schon geladen ist; der Rest kommt beim nächsten Start
-      if (neu && win && !win.isDestroyed()) {
-        const geaendert = dbAll('SELECT id FROM entries WHERE anilist_id IN (SELECT anilist_id FROM titel_cache)').map(r => r.id as number)
-        win.webContents.send('serien:aktualisiert', { aenderungen: [], zurueckAufBeendet: [], geaendert })
-      }
+      melde()
     }
     return neu
   } finally {
     laeuft = false
+  }
+}
+
+/** Pause nach einem gescheiterten Versuch (offline, Limit), damit nicht jedes Speichern erneut anfragt */
+export const NACHTRAGEN_PAUSE_MS = 5 * 60 * 1000
+let wiederAb = 0
+
+/**
+ * Nach jeder Datenänderung aufrufbar (Abgleich, Wiederherstellung, Import, neuer Eintrag): lädt Titel
+ * nur, wenn welche fehlen. Der Cache wird nicht abgeglichen – ein frisch eingerichtetes Gerät bekommt
+ * seine Einträge erst durch den Abgleich, lange nach dem Titel-Laden beim Start.
+ */
+export async function titelNachtragen(
+  win: BrowserWindow | null,
+  abfrage: typeof anilistAbfrage = anilistAbfrage,
+  jetzt = Date.now(),
+  pauseMs?: number,
+): Promise<number> {
+  if (laeuft || jetzt < wiederAb || !fehlendeIds().length) return 0
+  try {
+    return await ergaenzeTitel(win, abfrage, pauseMs)
+  } catch (e) {
+    wiederAb = jetzt + NACHTRAGEN_PAUSE_MS
+    console.warn('Titel nachladen fehlgeschlagen:', e)
+    return 0
   }
 }

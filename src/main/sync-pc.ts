@@ -1,6 +1,7 @@
 // PC-Seite des Google-Drive-Abgleichs: Anmeldung im System-Browser (OAuth mit PKCE und
 // Rückleitung auf 127.0.0.1) und Ablage von Zugang und Schlüssel – verschlüsselt mit dem
 // Windows-Konto (Electron safeStorage).
+import { titelNachtragen } from './handlers/titel'
 import { BrowserWindow, safeStorage, shell } from 'electron'
 import http from 'http'
 import { AddressInfo } from 'net'
@@ -124,5 +125,7 @@ export const pcPlattform: SyncPlattform = {
   benachrichtige(geaendert) {
     const win = BrowserWindow.getAllWindows()[0]
     if (win && !win.isDestroyed()) win.webContents.send('serien:aktualisiert', { aenderungen: [], zurueckAufBeendet: [], geaendert })
+    // Der Titel-Cache wird nicht abgeglichen – für neu angekommene Einträge nachladen
+    titelNachtragen(win ?? null).catch(console.error)
   },
 }

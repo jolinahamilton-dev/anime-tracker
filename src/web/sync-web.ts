@@ -7,13 +7,15 @@ const CLIENT_ID = '1099263928901-ppqtsdmnhmmadtdjjtt7qppr5iuqbo4o.apps.googleuse
 const BEREICH = 'https://www.googleapis.com/auth/drive.appdata'
 const ZURUECK = location.origin + import.meta.env.BASE_URL
 
-const K = { token: 'drive_token', verbunden: 'drive_verbunden', schluessel: 'sync_schluessel', state: 'drive_state', still: 'drive_still_versucht' }
+const K = { token: 'drive_token', verbunden: 'drive_verbunden', schluessel: 'sync_schluessel', state: 'drive_state', still: 'drive_still_versucht', zurueck: 'drive_zurueck' }
 const lies = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const setze = (k: string, v: string | null) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch { /* privat */ } }
 
 function zuGoogle(stumm: boolean) {
   const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
   sessionStorage.setItem(K.state, state)
+  // Still erneuert → danach wieder auf dieselbe Seite; selbst verbunden → Einstellungen
+  sessionStorage.setItem(K.zurueck, stumm ? location.hash || '#/' : '#/einstellungen')
   const p = new URLSearchParams({
     client_id: CLIENT_ID, redirect_uri: ZURUECK, response_type: 'token', scope: BEREICH,
     include_granted_scopes: 'true', state, prompt: stumm ? 'none' : 'select_account',
@@ -38,7 +40,9 @@ export function verarbeiteRueckkehr(): 'verbunden' | 'fehler' | null {
   const p = new URLSearchParams(h.slice(1))
   const erwartet = sessionStorage.getItem(K.state)
   sessionStorage.removeItem(K.state)
-  history.replaceState(null, '', location.pathname + '#/einstellungen')
+  const zurueck = sessionStorage.getItem(K.zurueck) || '#/einstellungen'
+  sessionStorage.removeItem(K.zurueck)
+  history.replaceState(null, '', location.pathname + zurueck)
   if (!erwartet || p.get('state') !== erwartet) return 'fehler'
   const token = p.get('access_token')
   if (token) {

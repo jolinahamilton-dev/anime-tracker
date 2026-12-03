@@ -4,14 +4,14 @@
 // Strategie:
 // - Gebaute Dateien (assets/*-<hash>.js/css/wasm): ändern sich nie → erst Speicher, sonst Netz.
 //   Beim Installieren wird der ganze Build vorab geladen, damit auch selten genutzte Teile offline gehen.
-// - Startseite (index.html): erst Netz, aber höchstens NETZ_WARTEN ms – danach die gespeicherte Seite.
-//   Die gespeicherte Seite gehört immer genau zu den Dateien im Speicher dieser Version.
+// - Startseite (index.html): sofort aus dem Speicher (erster Start: Netz). Die gespeicherte Seite gehört
+//   immer genau zu den Dateien im Speicher dieser Version.
 // - Logos, Symbole, Manifeste: sofort aus dem Speicher, im Hintergrund auffrischen.
 // - Cover von AniList: einmal laden, dann aus dem Speicher. AniList-Daten und Google nie speichern.
 //
 // Neue Version: Der Browser holt sw.js bei jedem Start ohne HTTP-Cache. Beim Build schreibt das Vite-Plugin
 // (vite.web.config.ts) Version und Dateiliste unten hinein → sw.js ändert sich → neuer Worker installiert
-// den neuen Build und übernimmt sofort. Spätestens beim nächsten Start läuft dann die neue Version.
+// den neuen Build und übernimmt sofort. Spätestens beim übernächsten Start läuft dann die neue Version.
 // Der Speicher der vorigen Version bleibt noch eine Generation erhalten: Eine noch offene alte Seite
 // kann so weiter ihre alten Dateien nachladen (GitHub Pages hat sie nach dem Deploy nicht mehr).
 
@@ -24,7 +24,7 @@ const STATISCH = 'anime-tracker-statisch' // Logos, Symbole, Manifeste, sonstige
 const COVER = 'anime-tracker-cover-v2'
 const META = 'anime-tracker-meta' // merkt sich die zuletzt aktive Version
 const MAX_COVER = 600 // älteste fliegen raus, damit der Speicher nicht unbegrenzt wächst
-const NETZ_WARTEN = 2500
+const NETZ_WARTEN = 2500 // für sonstige eigene Dateien
 
 const basis = new URL('./', self.location).href // …/anime-tracker/
 const INDEX = basis + 'index.html'
@@ -93,18 +93,11 @@ function mitZeitlimit(versprechen, ms) {
   })
 }
 
-// Startseite: Netz mit Zeitlimit, sonst die zu dieser Version gespeicherte Seite. Die Netz-Antwort wird
-// bewusst nicht gespeichert – sie kann schon zu einem neueren Build gehören, dessen Dateien noch fehlen;
-// den übernimmt der neue Worker samt Dateien.
+// Startseite: sofort die zu dieser Version gespeicherte Seite – auch bei langsamem Netz steht die App gleich.
+// Neue Versionen kommen über sw.js (siehe oben): der neue Worker lädt sie im Hintergrund, die App meldet das.
 async function startseite(anfrage) {
-  // „no-cache": am HTTP-Cache vorbei nachfragen (GitHub Pages schickt max-age=600, sonst käme bis zu
-  // 10 Minuten lang die alte Seite; mit ETag kostet die Nachfrage ohne Änderung kaum etwas)
-  const netz = fetch(new Request(anfrage, { cache: 'no-cache' }))
   const gespeichert = (await caches.open(APP).then(c => c.match(INDEX))) ?? await caches.match(INDEX)
-  if (!gespeichert) return netz // erster Start: ohne Zeitlimit warten
-  if (self.navigator && self.navigator.onLine === false) { netz.catch(() => {}); return gespeichert } // sicher offline: nicht warten
-  const antwort = await mitZeitlimit(netz, NETZ_WARTEN)
-  return antwort && antwort.ok ? antwort : gespeichert
+  return gespeichert ?? fetch(anfrage) // erster Start: aus dem Netz
 }
 
 // Gehashte Build-Datei: Speicher (egal welche Version), sonst Netz und in die aktuelle Version legen

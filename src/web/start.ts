@@ -17,7 +17,7 @@ import { registerSerienHandlers, aktualisiereSerien } from '../main/handlers/ser
 import { registerVorschlagHandlers } from '../main/handlers/vorschlaege'
 import { registerVerknuepfungHandlers } from '../main/handlers/verknuepfung'
 import { registerStreamingHandlers } from '../main/handlers/streaming'
-import { ergaenzeTitel } from '../main/handlers/titel'
+import { ergaenzeTitel, titelNachtragen } from '../main/handlers/titel'
 import { trackAppOpen } from '../main/trackAppOpen'
 import { erstelleSyncDienst } from '../sync/dienst'
 import { registerDateiHandlers, registerImportLauf } from './dateien-web'
@@ -84,6 +84,10 @@ async function start() {
   }, 1500)
   // Titel für die Titelsprache früh und eigenständig nachladen (nur was fehlt)
   setTimeout(() => ergaenzeTitel(fenster).catch(console.error), 5000)
+  // Neue Einträge ohne Titel (Abgleich, Wiederherstellung, Import, auch auf einem frisch eingerichteten Gerät)
+  const nachtragen = () => { titelNachtragen(fenster).catch(console.error) }
+  window.addEventListener('daten-gespeichert', nachtragen)
+  window.addEventListener('online', nachtragen)
   // Abgleich nur bei sichtbarer App: alle 5 Minuten, nach 3 Läufen ohne Änderung alle 15; sofort beim
   // Zurückkehren und 10 s nach einer eigenen Änderung. Versteckt läuft kein Zeitgeber.
   const rhythmus = erstelleRhythmus()

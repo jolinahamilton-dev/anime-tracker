@@ -22,6 +22,26 @@ function cspPlugin(): Plugin {
   }
 }
 
+// Der Start lädt sonst nacheinander: Einstieg → SQLite (wasm) → Oberfläche. Mit Vorab-Hinweisen in der
+// Startseite laufen die Anfragen gleichzeitig.
+function vorabLadenPlugin(): Plugin {
+  return {
+    name: 'vorab-laden',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (_, ctx) => Object.keys(ctx.bundle ?? {}).flatMap(d => {
+        const href = '/anime-tracker/' + d
+        const link = (attrs: Record<string, string | boolean>) => [{ tag: 'link', attrs: { ...attrs, href, crossorigin: true }, injectTo: 'head' as const }]
+        if (/\/sql-wasm-[^/]*\.wasm$/.test(d)) return link({ rel: 'preload', as: 'fetch', type: 'application/wasm' })
+        if (/\/main-[^/]*\.js$/.test(d)) return link({ rel: 'modulepreload' })
+        if (/\/main-[^/]*\.css$/.test(d)) return link({ rel: 'preload', as: 'style' })
+        return []
+      }),
+    },
+  }
+}
+
 // Service Worker (public/sw.js): Version und Liste der gebauten Dateien hineinschreiben. So ändert sich sw.js
 // mit jedem Build (→ Handy holt das Update), der Worker lädt den ganzen Build vorab und prüft, dass die
 // Startseite dazu passt. public/ ist beim writeBundle schon ins Ausgabeverzeichnis kopiert.
@@ -49,7 +69,7 @@ export default defineConfig({
   root: path.resolve(__dirname, 'web'),
   base: '/anime-tracker/',
   publicDir: path.resolve(__dirname, 'public'),
-  plugins: [react(), cspPlugin(), swBuildPlugin()],
+  plugins: [react(), cspPlugin(), vorabLadenPlugin(), swBuildPlugin()],
   resolve: {
     alias: [
       { find: /^electron$/, replacement: path.resolve(__dirname, 'src/web/electron-shim.ts') },
