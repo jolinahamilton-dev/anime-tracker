@@ -12,7 +12,7 @@ import { anzeigeTitel, mediaTitel, mediaNebentitel, useTitelSprache } from '../t
 interface Props {
   data: AniListSearchResult
   onZurueck: () => void
-  /** Vorausgewählter Status – bei 'planned' (aus „✨ Für dich“) steht auch „Geplant“ zur Wahl */
+  /** Vorausgewählter Status ('planned' aus „✨ Für dich“, sonst „Laufend“) */
   startStatus?: EntryStatus
   /** Statt zur Liste bzw. zum vorhandenen Eintrag zu springen, entscheidet der Aufrufer */
   onHinzugefuegt?: (entry: Entry, schonVorhanden: boolean) => void
@@ -20,11 +20,13 @@ interface Props {
   suchtext?: string
 }
 
-const STATUS_LABEL: Partial<Record<EntryStatus, string>> = {
+export const STATUS_LABEL: Partial<Record<EntryStatus, string>> = {
   planned: 'Geplant',
-  completed: 'Beendet',
   ongoing: 'Laufend',
+  completed: 'Beendet',
 }
+/** Beim Einpflegen wählbar (AniList und manuell) */
+export const EINPFLEGEN_STATUS: EntryStatus[] = ['planned', 'ongoing', 'completed']
 
 /** Felder für api.createEntry aus einem AniList-Treffer (Fortschritt 0) – auch für „+ Geplant“ in den Vorschlägen */
 export function eintragAusAniList(data: AniListSearchResult, status: EntryStatus): Partial<Entry> {
@@ -54,9 +56,6 @@ export default function EintragVorschau({ data, onZurueck, startStatus, onHinzug
   const navigate = useNavigate()
   const sprache = useTitelSprache()
   const [status, setStatus] = useState<EntryStatus>(startStatus ?? 'ongoing')
-  const statusAuswahl: EntryStatus[] = startStatus === 'planned'
-    ? ['planned', 'ongoing', 'completed']
-    : ['ongoing', 'completed']
   const geplant = status === 'planned'
   const [fortschritt, setFortschritt] = useState(0)
   const [kapitel, setKapitel] = useState(0)
@@ -139,7 +138,7 @@ export default function EintragVorschau({ data, onZurueck, startStatus, onHinzug
           <div className="formular-zeile">
             <label>Status</label>
             <div className="status-buttons">
-              {statusAuswahl.map(s => (
+              {EINPFLEGEN_STATUS.map(s => (
                 <button
                   key={s}
                   className={status === s ? 'filter-btn active' : 'filter-btn'}

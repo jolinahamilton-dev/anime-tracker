@@ -10,8 +10,9 @@ import { mitAnzeigeEintraege, merkeTitel, staffelAnzeige, titelAnzeige, MediaTit
 const mitAnzeige = <T extends Record<string, unknown> | undefined | null>(e: T): T =>
   (e ? mitAnzeigeEintraege([e as Record<string, unknown>])[0] : e) as T
 
-// Fortschritt beim Anlegen; bei „Beendet" wie in entries:update auf das Maximum setzen
+// Fortschritt beim Anlegen; bei „Beendet" wie in entries:update auf das Maximum setzen, bei „Geplant" 0
 function fortschrittBeimAnlegen(data: Record<string, unknown>): [number, number, number] {
+  if (data.status === 'planned') return [0, 0, 0]
   const zahl = (v: unknown) => (typeof v === 'number' && v >= 0 ? v : 0)
   const fertig = data.status === 'completed'
   return [

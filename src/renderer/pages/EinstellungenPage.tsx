@@ -1,5 +1,6 @@
+import type { AktualitaetErgebnis } from '../../main/handlers/aktualitaet'
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { useSettings } from '../hooks/useSettings'
 import { LOGOS, logoBild } from '../logos'
 import { installieren, useInstallierbar } from '../installieren'
@@ -79,6 +80,8 @@ const VORAUSWAHL_FARBEN = [
 // Ob „Erweitert“ offen ist, gilt für die Sitzung (bleibt auch nach dem Neuladen nach einer Wiederherstellung offen)
 const ERWEITERT_KEY = 'einstellungen-erweitert'
 const erweitertGespeichert = () => { try { return sessionStorage.getItem(ERWEITERT_KEY) === '1' } catch { return false } }
+
+let letztePruefung: AktualitaetErgebnis | null = null
 
 export default function EinstellungenPage() {
   const navigate = useNavigate()
@@ -175,11 +178,16 @@ export default function EinstellungenPage() {
     return api.onAbgleichFortschritt(setAbgleichFortschritt)
   }, [])
 
-  async function startAbgleich() {
+  // Ergebnis der Namens-/Aktualitätsprüfung; bleibt beim Seitenwechsel erhalten (bis zum App-Neustart)
+  const [pruefErgebnis, setPruefErgebnis] = useState(letztePruefung)
+  const [prueftAktualitaet, setPrueftAktualitaet] = useState(false)
+
+  async function startAbgleich(mitPruefung = false) {
     setAbgleichLaeuft(true)
     setAbgleichMeldung('')
     setNichtGefunden([])
     setAbgleichFortschritt(null)
+    if (mitPruefung) setPruefErgebnis(letztePruefung = null)
     try {
       const result = await api.abgleichAniList()
       if (result.laeuftBereits) {
@@ -190,11 +198,19 @@ export default function EinstellungenPage() {
         if (result.fehler.length > 0) teile.push(`${result.fehler.length} Fehler`)
         setAbgleichMeldung(teile.join(' · '))
         setNichtGefunden([...result.nichtGefunden, ...result.fehler])
+        if (mitPruefung) {
+          setPrueftAktualitaet(true)
+          setAbgleichFortschritt(null)
+          const p = await api.pruefeAktualitaet()
+          if (p.laeuftBereits) setAbgleichMeldung('Gerade läuft schon eine Prüfung – bitte kurz warten.')
+          else setPruefErgebnis(letztePruefung = p)
+        }
       }
     } catch {
       setAbgleichMeldung('❌ Abgleich fehlgeschlagen. Internetverbindung prüfen.')
     } finally {
       setAbgleichLaeuft(false)
+      setPrueftAktualitaet(false)
       setAbgleichFortschritt(null)
     }
   }
@@ -648,8 +664,9 @@ export default function EinstellungenPage() {
           <h3 className="section-titel">Mit AniList abgleichen</h3>
           <p className="einstell-sub" style={{ marginBottom: 10 }}>
             Sucht für Einträge ohne Cover (z.&thinsp;B. aus einem CSV-Import) den passenden AniList-Eintrag
-            und lädt Cover, Genres und Beschreibung nach. Status, Fortschritt und Bewertung bleiben erhalten.
-            Wegen des AniList-Limits dauert das ca. 2 Sekunden pro Eintrag.
+            und lädt Cover, Genres und Beschreibung nach (ca. 2 Sekunden pro Eintrag). Danach werden alle Titel
+            auf neue Namen, Folgen-/Kapitelzahlen und Staffeln geprüft (meist unter einer Minute).
+            Spitzname, Fortschritt und Bewertung bleiben unverändert.
           </p>
           {abgleichFortschritt && (
             <p className="einstell-sub" style={{ marginBottom: 10 }}>
@@ -661,6 +678,27 @@ export default function EinstellungenPage() {
               {abgleichMeldung}
             </p>
           )}
+          {prueftAktualitaet && <p className="einstell-sub" style={{ marginBottom: 10 }} role="status">Namen und Neuigkeiten werden geprüft…</p>}
+          {pruefErgebnis && (
+            <div style={{ marginBottom: 10 }}>
+              <p className="export-ok">
+                {pruefErgebnis.geprueft} Titel geprüft · {pruefErgebnis.aenderungen.length ? `${pruefErgebnis.aenderungen.length} mit Änderungen` : 'alles aktuell'}
+              </p>
+              {pruefErgebnis.aenderungen.length > 0 && (
+                <details open>
+                  <summary className="einstell-sub">Änderungen ({pruefErgebnis.aenderungen.length})</summary>
+                  <ul className="einstell-sub pruef-liste">
+                    {pruefErgebnis.aenderungen.map(a => (
+                      <li key={a.entryId}>
+                        <Link to={`/detail/${a.entryId}`}>{a.titel}</Link>
+                        {a.punkte.map((p, i) => <div key={i}>{p}</div>)}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          )}
           {nichtGefunden.length > 0 && (
             <details style={{ marginBottom: 10 }}>
               <summary className="einstell-sub">Nicht zugeordnet – bitte manuell prüfen ({nichtGefunden.length})</summary>
@@ -671,7 +709,7 @@ export default function EinstellungenPage() {
           )}
           <button
             className="btn-primary"
-            onClick={startAbgleich}
+            onClick={() => startAbgleich(true)}
             disabled={abgleichLaeuft || importLaeuft}
           >
             {abgleichLaeuft ? 'Wird abgeglichen…' : '🔄 Jetzt abgleichen'}

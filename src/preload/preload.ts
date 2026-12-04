@@ -59,6 +59,7 @@ contextBridge.exposeInMainWorld('api', {
   // AniList
   searchAniList: (query: string, type: string) => ipcRenderer.invoke('anilist:search', query, type),
   abgleichAniList: () => ipcRenderer.invoke('anilist:abgleichen'),
+  pruefeAktualitaet: () => ipcRenderer.invoke('anilist:pruefen'),
   onAbgleichFortschritt: (cb: (p: { aktuell: number; gesamt: number; titel: string }) => void) => {
     const handler = (_: unknown, p: { aktuell: number; gesamt: number; titel: string }) => cb(p)
     ipcRenderer.on('anilist:abgleichFortschritt', handler)

@@ -5,11 +5,7 @@ import Sterne from './Sterne'
 import './ManuelleEingabe.css'
 import { api } from '../api'
 import { sucheZuruecksetzen } from '../einpflegenZustand'
-
-const STATUS_LABEL: Partial<Record<EntryStatus, string>> = {
-  completed: 'Beendet',
-  ongoing: 'Laufend',
-}
+import { EINPFLEGEN_STATUS, STATUS_LABEL } from './EintragVorschau'
 
 const GENRES = [
   'Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Horror',
@@ -36,6 +32,9 @@ export default function ManuelleEingabe() {
   const [speichern, setSpeichern] = useState(false)
   const [fehler, setFehler] = useState('')
 
+  // „Geplant“: nur die Gesamtzahlen, kein Fortschritt
+  const geplant = status === 'planned'
+
   function toggleGenre(g: string) {
     setGenres(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g])
   }
@@ -56,9 +55,9 @@ export default function ManuelleEingabe() {
         total_episodes: typ === 'ANIME' ? (gesamtFolgen ? Number(gesamtFolgen) : null) : null,
         total_chapters: typ === 'MANGA' ? (gesamtKapitel ? Number(gesamtKapitel) : null) : null,
         total_volumes: typ === 'MANGA' ? (gesamtBaende ? Number(gesamtBaende) : null) : null,
-        progress_episodes: typ === 'ANIME' ? fortschritt : 0,
-        progress_chapters: typ === 'MANGA' ? kapitel : 0,
-        progress_volumes: typ === 'MANGA' ? baende : 0,
+        progress_episodes: typ === 'ANIME' && !geplant ? fortschritt : 0,
+        progress_chapters: typ === 'MANGA' && !geplant ? kapitel : 0,
+        progress_volumes: typ === 'MANGA' && !geplant ? baende : 0,
         status,
         rating: bewertung,
         is_favorite: favorit ? 1 : 0,
@@ -111,8 +110,8 @@ export default function ManuelleEingabe() {
         <div className="formular-zeile">
           <label>Status</label>
           <div className="status-buttons">
-            {(['ongoing', 'completed'] as EntryStatus[]).map(s => (
-              <button key={s} className={status === s ? 'filter-btn active' : 'filter-btn'} onClick={() => setStatus(s)}>
+            {EINPFLEGEN_STATUS.map(s => (
+              <button key={s} className={status === s ? 'filter-btn active' : 'filter-btn'} onClick={() => setStatus(s)} aria-pressed={status === s}>
                 {STATUS_LABEL[s]}
               </button>
             ))}
@@ -123,11 +122,11 @@ export default function ManuelleEingabe() {
           <div className="formular-zeile">
             <label>Folgen</label>
             <div className="zaehler-row">
-              <button className="zaehler-btn" onClick={() => setFortschritt(Math.max(0, fortschritt - 1))}>−</button>
-              <input type="number" min={0} value={fortschritt} onChange={e => setFortschritt(Number(e.target.value))} className="zaehler-input" />
-              <span className="zaehler-von">von</span>
+              {!geplant && <button className="zaehler-btn" onClick={() => setFortschritt(Math.max(0, fortschritt - 1))}>−</button>}
+              {!geplant && <input type="number" min={0} value={fortschritt} onChange={e => setFortschritt(Number(e.target.value))} className="zaehler-input" />}
+              <span className="zaehler-von">{geplant ? 'insgesamt' : 'von'}</span>
               <input type="number" min={0} placeholder="?" value={gesamtFolgen} onChange={e => setGesamtFolgen(e.target.value)} className="zaehler-input" />
-              <button className="zaehler-btn" onClick={() => setFortschritt(fortschritt + 1)}>+</button>
+              {!geplant && <button className="zaehler-btn" onClick={() => setFortschritt(fortschritt + 1)}>+</button>}
             </div>
           </div>
         ) : (
@@ -135,21 +134,21 @@ export default function ManuelleEingabe() {
             <div className="formular-zeile">
               <label>Kapitel</label>
               <div className="zaehler-row">
-                <button className="zaehler-btn" onClick={() => setKapitel(Math.max(0, kapitel - 1))}>−</button>
-                <input type="number" min={0} value={kapitel} onChange={e => setKapitel(Number(e.target.value))} className="zaehler-input" />
-                <span className="zaehler-von">von</span>
+                {!geplant && <button className="zaehler-btn" onClick={() => setKapitel(Math.max(0, kapitel - 1))}>−</button>}
+                {!geplant && <input type="number" min={0} value={kapitel} onChange={e => setKapitel(Number(e.target.value))} className="zaehler-input" />}
+                <span className="zaehler-von">{geplant ? 'insgesamt' : 'von'}</span>
                 <input type="number" min={0} placeholder="?" value={gesamtKapitel} onChange={e => setGesamtKapitel(e.target.value)} className="zaehler-input" />
-                <button className="zaehler-btn" onClick={() => setKapitel(kapitel + 1)}>+</button>
+                {!geplant && <button className="zaehler-btn" onClick={() => setKapitel(kapitel + 1)}>+</button>}
               </div>
             </div>
             <div className="formular-zeile">
               <label>Bände</label>
               <div className="zaehler-row">
-                <button className="zaehler-btn" onClick={() => setBaende(Math.max(0, baende - 1))}>−</button>
-                <input type="number" min={0} value={baende} onChange={e => setBaende(Number(e.target.value))} className="zaehler-input" />
-                <span className="zaehler-von">von</span>
+                {!geplant && <button className="zaehler-btn" onClick={() => setBaende(Math.max(0, baende - 1))}>−</button>}
+                {!geplant && <input type="number" min={0} value={baende} onChange={e => setBaende(Number(e.target.value))} className="zaehler-input" />}
+                <span className="zaehler-von">{geplant ? 'insgesamt' : 'von'}</span>
                 <input type="number" min={0} placeholder="?" value={gesamtBaende} onChange={e => setGesamtBaende(e.target.value)} className="zaehler-input" />
-                <button className="zaehler-btn" onClick={() => setBaende(baende + 1)}>+</button>
+                {!geplant && <button className="zaehler-btn" onClick={() => setBaende(baende + 1)}>+</button>}
               </div>
             </div>
           </>

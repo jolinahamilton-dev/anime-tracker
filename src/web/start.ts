@@ -14,6 +14,7 @@ import { registerAniListHandlers } from '../main/handlers/anilist'
 import { registerWatchOrderHandlers } from '../main/handlers/watchorder'
 import { registerStatsHandlers, ergaenzeFolgenlaengen } from '../main/handlers/stats'
 import { registerSerienHandlers, aktualisiereSerien } from '../main/handlers/serien'
+import { registerAktualitaetHandlers } from '../main/handlers/aktualitaet'
 import { registerVorschlagHandlers } from '../main/handlers/vorschlaege'
 import { registerVerknuepfungHandlers } from '../main/handlers/verknuepfung'
 import { registerStreamingHandlers } from '../main/handlers/streaming'
@@ -41,7 +42,8 @@ async function start() {
 
   for (const registriere of [registerEntryHandlers, registerListHandlers, registerMehrfachHandlers, registerAchievementHandlers, registerNewsHandlers,
     registerMetaHandlers, registerAniListHandlers, registerWatchOrderHandlers, registerStatsHandlers, registerSerienHandlers,
-    registerVorschlagHandlers, registerVerknuepfungHandlers, registerStreamingHandlers]) {
+    registerVorschlagHandlers, registerVerknuepfungHandlers, registerStreamingHandlers,
+    registerAktualitaetHandlers]) {
     registriere(registry)
   }
   const sync = erstelleSyncDienst(webPlattform)

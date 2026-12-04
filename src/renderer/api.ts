@@ -134,6 +134,8 @@ export interface TrackerApi {
   // AniList
   searchAniList(query: string, type: string): Promise<any>
   abgleichAniList(): Promise<any>
+  /** Namen und Aktualität aller verknüpften Titel prüfen (nur auf Knopfdruck) */
+  pruefeAktualitaet(): Promise<import('../main/handlers/aktualitaet').AktualitaetErgebnis>
   onAbgleichFortschritt(cb: (p: { aktuell: number; gesamt: number; titel: string }) => void): Abmelden
 
   // Vorschläge („✨ Für dich“): höchstens einmal am Tag neu berechnet, außer mit neuBerechnen

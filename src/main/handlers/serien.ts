@@ -287,31 +287,46 @@ export function pruefeAutoBeendet(entryId?: number): number[] {
 
 let laeuft = false
 
-// Nur abonnierte Anime werden geprüft (spart AniList-Anfragen, keine ungewollten Hinweise)
-const ANIME_SQL = `SELECT id, title, status, anilist_id, total_episodes, progress_episodes, auto_offen, bekannte_ids
-  FROM entries WHERE type = 'ANIME' AND anilist_id IS NOT NULL AND abonniert = 1`
+// Im Hintergrund werden nur abonnierte Anime geprüft (spart AniList-Anfragen, keine ungewollten Hinweise);
+// „alle“ gilt nur für die Prüfung auf Knopfdruck (aktualitaet.ts)
+const ANIME_SQL = `SELECT id, title, status, anilist_id, total_episodes, progress_episodes, auto_offen, bekannte_ids, abonniert
+  FROM entries WHERE type = 'ANIME' AND anilist_id IS NOT NULL`
 
-export async function aktualisiereSerien(win: BrowserWindow | null): Promise<SerienAenderung[]> {
+export interface AbgleichOptionen {
+  /** Auch nicht abonnierte Anime prüfen – ohne Statusänderung, Hinweis oder neue Watch-Order für sie */
+  alle?: boolean
+  /** Wird mit den geladenen Medien gefüllt */
+  cache?: Map<number, MediaInfo>
+  lade?: LadeOptionen
+  /** Nach dem Netzwerkteil, unmittelbar bevor geschrieben wird */
+  vorSchreiben?: () => void
+}
+
+export const serienAbgleichLaeuft = () => laeuft
+
+export async function aktualisiereSerien(win: BrowserWindow | null, opt: AbgleichOptionen = {}): Promise<SerienAenderung[]> {
   if (laeuft) return []
+  const sql = opt.alle ? ANIME_SQL : ANIME_SQL + ' AND abonniert = 1'
   laeuft = true
   try {
     // 1) Hauptlinie aller Einträge (MAIN + komplette Prequel/Sequel-Kette) von AniList holen.
     //    Nur dieser Teil wartet aufs Netz.
-    const start = dbAll(ANIME_SQL)
+    const start = dbAll(sql)
     if (start.length === 0) return []
     const startZeilen = dbAll('SELECT entry_id, related_anilist_id, relation_type FROM watch_order')
-    const cache = new Map<number, MediaInfo>()
+    const cache = opt.cache ?? new Map<number, MediaInfo>()
     const versucht = new Set<number>()
     const zuHolen = [
       ...start.map(e => e.anilist_id as number),
       ...startZeilen.filter(z => ['MAIN', 'PREQUEL', 'SEQUEL'].includes(String(z.relation_type))).map(z => z.related_anilist_id as number),
     ]
-    await ladeKetten(zuHolen, cache, versucht, new Set(start.map(e => e.anilist_id as number)))
+    await ladeKetten(zuHolen, cache, versucht, new Set(start.map(e => e.anilist_id as number)), opt.lade)
 
     // 2) Ab hier synchron (kein await): Einträge und Watch-Orders FRISCH lesen, damit
     //    Änderungen der Nutzerin während der Netzwerkabfragen (Fortschritt, Status,
     //    Löschen) nicht mit einem veralteten Stand überschrieben werden.
-    const eintraege = dbAll(ANIME_SQL)
+    opt.vorSchreiben?.()
+    const eintraege = dbAll(sql)
     const alleZeilen = dbAll('SELECT * FROM watch_order') as unknown as WoZeile[]
     const aenderungen: SerienAenderung[] = []
     const geaendert = new Set<number>()
@@ -349,6 +364,15 @@ export async function aktualisiereSerien(win: BrowserWindow | null): Promise<Ser
       const istNeu = (id: number) => !ersterAbgleich && !bekanntSet.has(id)
 
       const vorher = alleZeilen.filter(z => z.entry_id === entryId).sort((a, b) => a.position - b.position)
+      // Gesamtfolgen der Hauptstaffel nachziehen – nur aus einer echten Folgenzahl (nie aus „0 ausgestrahlt“ bei
+      // Ankündigungen, sonst klemmt der Zähler bei 0) und nie unter den eigenen Fortschritt
+      const totalNeu = haupt.episodes != null && haupt.episodes !== e.total_episodes &&
+        haupt.episodes >= Number(e.progress_episodes ?? 0) ? haupt.episodes : null
+      // Nicht abonniert und noch ohne Watch-Order: keine anlegen (das macht die Detailseite beim Öffnen)
+      if (!e.abonniert && vorher.length === 0) {
+        if (totalNeu != null) { db.run('UPDATE entries SET total_episodes = ? WHERE id = ?', [totalNeu, entryId]); geaendert.add(entryId) }
+        continue
+      }
       let neu: WoZeile[]
       const ausloeser: number[] = []
       let art: 'folge' | 'staffel' | null = null
@@ -429,9 +453,6 @@ export async function aktualisiereSerien(win: BrowserWindow | null): Promise<Ser
       }
 
       const watchOrderGeaendert = JSON.stringify(neu.map((z, i) => ({ ...z, position: i }))) !== JSON.stringify(vorher)
-      // Gesamtfolgen der Hauptstaffel nachziehen – nur aus einer echten Folgenzahl
-      // (nie aus „0 ausgestrahlt" bei Ankündigungen, sonst klemmt der Zähler bei 0)
-      const totalNeu = haupt.episodes != null && haupt.episodes !== e.total_episodes ? haupt.episodes : null
       const bekanntNeu = JSON.stringify([...new Set([...bekanntSet, ...kandidaten.keys()])])
 
       db.run('BEGIN TRANSACTION')
@@ -443,7 +464,7 @@ export async function aktualisiereSerien(win: BrowserWindow | null): Promise<Ser
         if (totalNeu != null) { db.run('UPDATE entries SET total_episodes = ? WHERE id = ?', [totalNeu, entryId]); geaendert.add(entryId) }
         if (bekanntNeu !== e.bekannte_ids) db.run('UPDATE entries SET bekannte_ids = ? WHERE id = ?', [bekanntNeu, entryId])
 
-        if (ausloeser.length > 0) {
+        if (ausloeser.length > 0 && e.abonniert) {
           let statusGeaendert = false
           if (e.status === 'completed') {
             // Nur „Beendet" wird umgestellt – Angefangen, Pausiert, Abgebrochen, Geplant bleiben

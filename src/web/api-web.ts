@@ -65,6 +65,7 @@ export function baueApi() {
 
     searchAniList: (query: string, type: string) => invoke('anilist:search', query, type),
     abgleichAniList: () => invoke('anilist:abgleichen'),
+    pruefeAktualitaet: () => invoke('anilist:pruefen'),
     onAbgleichFortschritt: ereignis('anilist:abgleichFortschritt'),
     getVorschlaege: (neuBerechnen?: boolean) => invoke('vorschlaege:get', neuBerechnen),
     getAusgeblendeteVorschlaege: (nachladen?: boolean) => invoke('vorschlaege:ausgeblendet', nachladen),
