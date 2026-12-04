@@ -1,12 +1,12 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Anime & Manga Tracker mit AniList und verschlüsseltem Handy-Abgleich",
   "homepage": "https://github.com/jolinahamilton-dev/anime-tracker",
   "license": "ISC",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/jolinahamilton-dev/anime-tracker/releases/download/v1.5.0/anime-tracker-1.5.0-win.zip",
-      "hash": "8e2bbc7b7e872a3ef923a0ed7a1a4d6a73549c1da764dad8be8afc7fcfa7013c"
+      "url": "https://github.com/jolinahamilton-dev/anime-tracker/releases/download/v1.6.0/anime-tracker-1.6.0-win.zip",
+      "hash": "2c137b464596a965fd99e0f6fe5fb7118201332d1d32b6156ea5cebf347e06a5"
     }
   },
   "shortcuts": [
